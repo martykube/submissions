@@ -1,0 +1,42 @@
+# Triage each new or edited submission issue.
+# Dry run by default: results go to the workflow's job summary only.
+# Set the repository variable TRIAGE_MODE=apply to let it add labels and
+# post one comment per issue (editors decide when, or never).
+name: triage-issue
+on:
+  issues:
+    types: [opened, edited, reopened]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: triage-${{ github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet pyyaml
+      - name: Triage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 triage/triage.py --repo "$GITHUB_REPOSITORY" \
+            --issue ${{ github.event.issue.number }} --out out
+          cat out/issues/*.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply labels and comment (only when TRIAGE_MODE=apply)
+        if: vars.TRIAGE_MODE == 'apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.issue.number }}
+        run: |
+          labels=$(python3 -c "import json;print(','.join(json.load(open('out/results.json'))[0]['labels']))")
+          [ -n "$labels" ] && gh issue edit "$N" --repo "$GITHUB_REPOSITORY" --add-label "$labels"
+          { echo "<!-- rescience-triage -->"; echo "**Automated pre-check** (no decision, editors have the last word):"; echo;
+            tail -n +2 out/issues/$N.md; } > comment.md
+          # one comment per issue: edit the bot's previous one if there is one
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments" --jq '[.[] | select(.body | startswith("<!-- rescience-triage -->"))][0].id // empty')
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md >/dev/null
+          else gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body-file comment.md; fi
