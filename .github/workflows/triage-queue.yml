@@ -1,6 +1,8 @@
 # Run the triage over a whole queue on demand (Actions tab > triage-queue > Run workflow).
-# Read-only: it never labels or comments. Public logs show lane counts only;
-# the per-issue report is kept as a short-lived artifact.
+# Read-only: it never labels or comments. By default the log shows lane counts
+# only. The per-issue report is uploaded as an artifact only if you ask for it;
+# on a public repository anyone signed in to GitHub can download artifacts, so
+# leave it off unless the repository is the journal's own.
 name: triage-queue
 on:
   workflow_dispatch:
@@ -11,6 +13,10 @@ on:
       state:
         description: Issue state (open, closed, all)
         default: open
+      report:
+        description: Upload the per-issue report as an artifact (visible to anyone on a public repo)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -29,7 +35,8 @@ jobs:
           python3 triage/triage.py --repo "$REPO" --state "$STATE" \
             --out report --summary-only | tee counts.txt
           { echo "## Triage dry run: $REPO"; echo; echo '```'; cat counts.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - if: inputs.report
+        uses: actions/upload-artifact@v4
         with:
           name: triage-report
           path: report/

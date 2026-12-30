@@ -13,7 +13,7 @@ more time later. Tune the rules to taste.
 
 | Lane | Meaning |
 |---|---|
-| Ready for an editor | Every check passed. Proposed label `NEED: Editor`. |
+| Ready for an editor | Nothing obvious is missing. Proposed label `NEED: Editor`. This says nothing about quality: it is not a certificate or a trust signal, just "complete enough for an editor to look at". |
 | Needs author fixes | Something is missing or broken; the authors get a numbered fix list. Proposed label `NEED: Fix`. |
 | Question, not a submission | The title says it is a question (for example "Scope question"); route it to the FAQ or a discussion. |
 | Editor attention | Something looks wrong: the original article's DOI or the code repository does not resolve, or many bibliography DOIs do not exist. |
@@ -61,8 +61,10 @@ report per issue, and `report/results.json` has the full results.
   job summary. Setting the repository variable `TRIAGE_MODE=apply` lets it
   add the proposed labels and keep one comment per issue up to date.
 - `.github/workflows/triage-queue.yml` triages a whole queue on demand
-  (Actions tab, "Run workflow"). It is read-only. Its public log shows lane
-  counts only, and the per-issue report is a 7-day artifact.
+  (Actions tab, "Run workflow"). It is read-only, and by default its log
+  shows lane counts only. The per-issue report is an opt-in artifact; on a
+  public repository anyone signed in can download it, so keep it off outside
+  the journal's own repository.
 
 No server, no external service, no secrets: it uses the repository's own
 `GITHUB_TOKEN`.
