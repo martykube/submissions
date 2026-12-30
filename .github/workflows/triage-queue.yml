@@ -1,0 +1,36 @@
+# Run the triage over a whole queue on demand (Actions tab > triage-queue > Run workflow).
+# Read-only: it never labels or comments. Public logs show lane counts only;
+# the per-issue report is kept as a short-lived artifact.
+name: triage-queue
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Repository whose issues to triage
+        default: ReScience/submissions
+      state:
+        description: Issue state (open, closed, all)
+        default: open
+permissions:
+  contents: read
+jobs:
+  queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet pyyaml
+      - name: Triage the queue (dry run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ inputs.repo }}
+          STATE: ${{ inputs.state }}
+        run: |
+          python3 triage/triage.py --repo "$REPO" --state "$STATE" \
+            --out report --summary-only | tee counts.txt
+          { echo "## Triage dry run: $REPO"; echo; echo '```'; cat counts.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triage-report
+          path: report/
+          retention-days: 7
